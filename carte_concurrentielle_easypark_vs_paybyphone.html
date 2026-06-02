@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Carte concurrentielle EasyPark vs PayByPhone — France</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css"/>
+<style>
+* { box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  margin: 0;
+  padding: 0;
+  background: #f7f7f5;
+  color: #1a1a1a;
+}
+.header {
+  background: white;
+  border-bottom: 1px solid #e5e5e0;
+  padding: 16px 24px;
+}
+.header h1 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 500;
+}
+.header .subtitle {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #6f6f6a;
+}
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  background: white;
+  border-bottom: 1px solid #e5e5e0;
+  padding: 16px 24px;
+}
+.stat-card {
+  background: #fafaf7;
+  border: 1px solid #e5e5e0;
+  border-radius: 8px;
+  padding: 12px 16px;
+  cursor: pointer;
+  transition: all 0.15s;
+  user-select: none;
+}
+.stat-card:hover { background: #f0efea; }
+.stat-card.active { background: white; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+.stat-card.inactive { opacity: 0.45; }
+.stat-card .row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid white;
+  flex-shrink: 0;
+}
+.dot.ep { background: #1D9E75; box-shadow: 0 0 0 1px #0F6E56; }
+.dot.pp { background: #D85A30; box-shadow: 0 0 0 1px #993C1D; }
+.dot.both { background: #EF9F27; box-shadow: 0 0 0 1px #854F0B; }
+.stat-label {
+  font-size: 13px;
+  color: #6f6f6a;
+  font-weight: 500;
+}
+.stat-value {
+  font-size: 22px;
+  font-weight: 600;
+  color: #1a1a1a;
+}
+.stat-sub {
+  font-size: 11px;
+  color: #6f6f6a;
+  margin-top: 2px;
+}
+.search-box {
+  position: absolute;
+  top: 200px;
+  right: 24px;
+  z-index: 1000;
+  background: white;
+  border: 1px solid #d4d4cf;
+  border-radius: 8px;
+  padding: 8px 12px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  width: 240px;
+}
+.search-box input {
+  width: 100%;
+  border: none;
+  outline: none;
+  font-size: 14px;
+}
+.search-results {
+  max-height: 200px;
+  overflow-y: auto;
+  margin-top: 8px;
+  display: none;
+}
+.search-results.active { display: block; }
+.search-result-item {
+  padding: 6px 8px;
+  cursor: pointer;
+  border-radius: 4px;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.search-result-item:hover { background: #f0efea; }
+#map { height: calc(100vh - 175px); width: 100%; }
+.pin-ep { background: #1D9E75; border-radius: 50%; border: 2px solid white; box-shadow: 0 0 0 1px #0F6E56, 0 1px 3px rgba(0,0,0,0.3); }
+.pin-pp { background: #D85A30; border-radius: 50%; border: 2px solid white; box-shadow: 0 0 0 1px #993C1D, 0 1px 3px rgba(0,0,0,0.3); }
+.pin-both { background: #EF9F27; border-radius: 50%; border: 2px solid white; box-shadow: 0 0 0 1px #854F0B, 0 1px 3px rgba(0,0,0,0.3); }
+.cluster-ep div { background-color: rgba(29,158,117,0.85) !important; color: white !important; font-weight: 600; }
+.cluster-ep { background-color: rgba(29,158,117,0.4) !important; }
+.cluster-pp div { background-color: rgba(216,90,48,0.85) !important; color: white !important; font-weight: 600; }
+.cluster-pp { background-color: rgba(216,90,48,0.4) !important; }
+.cluster-both div { background-color: rgba(239,159,39,0.85) !important; color: white !important; font-weight: 600; }
+.cluster-both { background-color: rgba(239,159,39,0.4) !important; }
+.leaflet-popup-content { font-size: 14px; margin: 12px 16px; }
+.popup-tag {
+  display: inline-block;
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  margin-top: 6px;
+  font-weight: 500;
+}
+.popup-tag.ep { background: #E1F5EE; color: #085041; }
+.popup-tag.pp { background: #FAECE7; color: #712B13; }
+.popup-tag.both { background: #FAEEDA; color: #633806; }
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>Carte concurrentielle — EasyPark vs PayByPhone</h1>
+  <p class="subtitle">Analyse de la couverture en France · Cliquez sur les cartes pour activer/désactiver les couches</p>
+</div>
+<div class="stats-grid">
+  <div class="stat-card active" id="card-ep" data-layer="ep">
+    <div class="row">
+      <span class="dot ep"></span>
+      <span class="stat-label">EasyPark exclusif</span>
+    </div>
+    <div class="stat-value" id="val-ep">—</div>
+    <div class="stat-sub">Avantage compétitif</div>
+  </div>
+  <div class="stat-card active" id="card-both" data-layer="both">
+    <div class="row">
+      <span class="dot both"></span>
+      <span class="stat-label">Couverture commune</span>
+    </div>
+    <div class="stat-value" id="val-both">—</div>
+    <div class="stat-sub">Territoire contesté</div>
+  </div>
+  <div class="stat-card active" id="card-pp" data-layer="pp">
+    <div class="row">
+      <span class="dot pp"></span>
+      <span class="stat-label">PayByPhone exclusif</span>
+    </div>
+    <div class="stat-value" id="val-pp">—</div>
+    <div class="stat-sub">Opportunités d'expansion</div>
+  </div>
+</div>
+<div class="search-box">
+  <input type="text" id="search" placeholder="🔍 Rechercher une ville..."/>
+  <div class="search-results" id="results"></div>
+</div>
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script>
+const data = {"only_easypark":[{"name":"Aigueze","lat":44.3219,"lon":4.5447},{"name":"Alençon","lat":48.4308,"lon":0.0931},{"name":"Ales","lat":44.1281,"lon":4.0817},{"name":"Ambilly","lat":46.1936,"lon":6.2389},{"name":"Amboise","lat":47.4131,"lon":0.9831},{"name":"Angers","lat":47.4784,"lon":-0.5632},{"name":"Anglet","lat":43.4831,"lon":-1.5239},{"name":"Antibes","lat":43.5808,"lon":7.1239},{"name":"Argelès Sur Mer","lat":42.5469,"lon":3.0306},{"name":"Arles","lat":43.6766,"lon":4.6278},{"name":"Armentières","lat":50.6886,"lon":2.8811},{"name":"Arras","lat":50.2911,"lon":2.7775},{"name":"Arromanches les bains","lat":49.3389,"lon":-0.6217},{"name":"Arzon","lat":47.5475,"lon":-2.8869},{"name":"Aubenas","lat":44.6178,"lon":4.3892},{"name":"Aurillac","lat":44.9292,"lon":2.4444},{"name":"Bagnères-de-Bigorre","lat":43.0689,"lon":0.1517},{"name":"Bayeux","lat":49.2764,"lon":-0.7028},{"name":"Beaufort","lat":45.7211,"lon":6.5708},{"name":"Beaulieu-sur-Mer","lat":43.7081,"lon":7.3322},{"name":"Beaune","lat":47.0244,"lon":4.84},{"name":"Belcastel","lat":44.3919,"lon":2.3239},{"name":"Belley","lat":45.7592,"lon":5.6878},{"name":"Belvédère-Campomoro","lat":41.6406,"lon":8.7997},{"name":"Bernerie-en-Retz","lat":47.0817,"lon":-2.0392},{"name":"Beynac et Cazenac","lat":44.8408,"lon":1.145},{"name":"Biarritz","lat":43.4832,"lon":-1.5586},{"name":"Bischheim","lat":48.6189,"lon":7.7536},{"name":"Bollène","lat":44.2811,"lon":4.7475},{"name":"Bourges","lat":47.081,"lon":2.3989},{"name":"Bourget-du-Lac","lat":45.6478,"lon":5.855},{"name":"Brando","lat":42.7972,"lon":9.4544},{"name":"Bressuire","lat":46.8392,"lon":-0.4886},{"name":"Briançon","lat":44.8989,"lon":6.6353},{"name":"Brétigny-sur-Orge","lat":48.6094,"lon":2.3033},{"name":"Bédoin","lat":44.1244,"lon":5.1789},{"name":"Caluire-et-Cuire","lat":45.7967,"lon":4.8472},{"name":"Canet-en-Rousillon","lat":42.7042,"lon":3.0306},{"name":"Cannes","lat":43.5528,"lon":7.0174},{"name":"Cap d'Ail","lat":43.7211,"lon":7.4042},{"name":"Capbreton","lat":43.6406,"lon":-1.4364},{"name":"Carcans","lat":45.0686,"lon":-1.0383},{"name":"Carrières-sur-Seine","lat":48.9081,"lon":2.1856},{"name":"Cassis","lat":43.2147,"lon":5.5394},{"name":"Castelnaud La Chapelle","lat":44.8161,"lon":1.1444},{"name":"Cauterets","lat":42.8889,"lon":-0.1117},{"name":"Cavaillon","lat":43.8369,"lon":5.0381},{"name":"Chalon Sur Saône","lat":46.7811,"lon":4.8533},{"name":"Chamalières","lat":45.7783,"lon":3.07},{"name":"Chambon sur Lac","lat":45.5719,"lon":2.9131},{"name":"Chanaz","lat":45.8175,"lon":5.79},{"name":"Chatel","lat":46.2664,"lon":6.8403},{"name":"Chatou","lat":48.8881,"lon":2.1583},{"name":"Chaumont","lat":48.1117,"lon":5.1392},{"name":"Châtellerault","lat":46.8128,"lon":0.5453},{"name":"Ciboure","lat":43.3856,"lon":-1.6664},{"name":"Collioure","lat":42.5258,"lon":3.0828},{"name":"Collonges-la-Rouge","lat":45.0581,"lon":1.6536},{"name":"Cordes-sur-Ciel","lat":44.0625,"lon":1.9492},{"name":"Cormeilles-en-Parisis","lat":48.9722,"lon":2.1956},{"name":"Courchevel","lat":45.4156,"lon":6.6347},{"name":"Coutras","lat":45.0392,"lon":-0.1322},{"name":"Crest","lat":44.73,"lon":5.0228},{"name":"Crozon","lat":48.2469,"lon":-4.4881},{"name":"Céret","lat":42.4858,"lon":2.7497},{"name":"Dax","lat":43.71,"lon":-1.0531},{"name":"Dinan","lat":48.4544,"lon":-2.05},{"name":"Dole","lat":47.0928,"lon":5.4906},{"name":"Domme","lat":44.8019,"lon":1.2147},{"name":"Douai","lat":50.3714,"lon":3.0792},{"name":"Dreux","lat":48.7378,"lon":1.3653},{"name":"Duingt","lat":45.8217,"lon":6.2089},{"name":"Epernon","lat":48.6056,"lon":1.6789},{"name":"Eus","lat":42.6322,"lon":2.4625},{"name":"Flers","lat":48.7472,"lon":-0.5667},{"name":"Fontaine-de-Vaucluse","lat":43.9214,"lon":5.1303},{"name":"Fougères","lat":48.3528,"lon":-1.2008},{"name":"Fouras","lat":45.9883,"lon":-1.0917},{"name":"Frejus","lat":43.4329,"lon":6.737},{"name":"Gap","lat":44.5611,"lon":6.0828},{"name":"Gavarnie","lat":42.7375,"lon":-0.0103},{"name":"Granville","lat":48.8358,"lon":-1.6022},{"name":"Gravelines","lat":50.9869,"lon":2.1283},{"name":"Grimaud","lat":43.2731,"lon":6.5217},{"name":"Guadeloupe - Basse-Terre","lat":15.9956,"lon":-61.7256},{"name":"Haguenau","lat":48.8156,"lon":7.7906},{"name":"Honfleur","lat":49.4194,"lon":0.2336},{"name":"Hyères","lat":43.1206,"lon":6.1286},{"name":"Isle d'Adam","lat":49.1086,"lon":2.2231},{"name":"Isle-sur-la-Sorgue","lat":43.9192,"lon":5.0517},{"name":"Issoire","lat":45.5453,"lon":3.2492},{"name":"La Ciotat","lat":43.1747,"lon":5.6053},{"name":"La Clusaz","lat":45.9067,"lon":6.4242},{"name":"La Grande-Motte","lat":43.5611,"lon":4.0814},{"name":"La Roche-sur-Yon","lat":46.6706,"lon":-1.4267},{"name":"La Rochelle","lat":46.1603,"lon":-1.1511},{"name":"La Roque Gageac","lat":44.8261,"lon":1.185},{"name":"La Réunion - Saint-Denis-de-la-Réunion","lat":-20.8789,"lon":55.4481},{"name":"La-Flotte-en-Ré","lat":46.1875,"lon":-1.3253},{"name":"La-Salle-les-Alpes","lat":44.9344,"lon":6.5519},{"name":"Lacanau","lat":44.9789,"lon":-1.0833},{"name":"Lafrançaise","lat":44.1342,"lon":1.2492},{"name":"Lagrasse","lat":43.0894,"lon":2.63},{"name":"Langres","lat":47.8625,"lon":5.3344},{"name":"Laval","lat":48.0731,"lon":-0.7691},{"name":"Le Bouscat","lat":44.8703,"lon":-0.6017},{"name":"Le Cannet","lat":43.5764,"lon":7.0192},{"name":"Le Conquet","lat":48.3617,"lon":-4.77},{"name":"Le Lavandou","lat":43.1378,"lon":6.3675},{"name":"Le Muy","lat":43.4717,"lon":6.5658},{"name":"Le Puy-En-Velay","lat":45.0428,"lon":3.8853},{"name":"Le Rousset Marizy","lat":46.6022,"lon":4.5847},{"name":"Le Treport","lat":50.0631,"lon":1.3742},{"name":"Les 2 Alpes","lat":45.0136,"lon":6.1247},{"name":"Libourne","lat":44.9136,"lon":-0.2436},{"name":"Lit Et Mixe","lat":44.0394,"lon":-1.3014},{"name":"Louhans","lat":46.6306,"lon":5.2253},{"name":"Lourdes","lat":43.095,"lon":-0.0467},{"name":"Lunel","lat":43.6764,"lon":4.1364},{"name":"Lège Cap Ferret","lat":44.7261,"lon":-1.1297},{"name":"Mamoudzou (Mayotte)","lat":-12.7806,"lon":45.2278},{"name":"Margny-les-Compiègne","lat":49.4244,"lon":2.8217},{"name":"Mauguio Carnon","lat":43.6175,"lon":4.0089},{"name":"Mende","lat":44.5181,"lon":3.5006},{"name":"Mers-les-Bains","lat":50.0683,"lon":1.3914},{"name":"Mesquer","lat":47.395,"lon":-2.4647},{"name":"Millau","lat":44.0975,"lon":3.0786},{"name":"Mitry-mory","lat":48.9836,"lon":2.6175},{"name":"Mondelange","lat":49.2667,"lon":6.15},{"name":"Mont-de-Marsan","lat":43.8939,"lon":-0.4992},{"name":"Montbéliard","lat":47.5092,"lon":6.7989},{"name":"Montertelot","lat":47.9181,"lon":-2.4244},{"name":"Montfermeil","lat":48.9006,"lon":2.5683},{"name":"Montigny-lès-Metz","lat":49.1011,"lon":6.1531},{"name":"Montluçon","lat":46.3408,"lon":2.6033},{"name":"Morlaix","lat":48.5781,"lon":-3.8281},{"name":"Moulins","lat":46.5667,"lon":3.3333},{"name":"Moustiers-Sainte-Marie","lat":43.8472,"lon":6.2222},{"name":"Munster","lat":48.0397,"lon":7.1361},{"name":"Mérignac","lat":44.8378,"lon":-0.6428},{"name":"Nanterre","lat":48.8924,"lon":2.207},{"name":"Niederbronn-les-Bains","lat":48.9525,"lon":7.6431},{"name":"Niort","lat":46.3239,"lon":-0.4581},{"name":"Nonza","lat":42.7847,"lon":9.3406},{"name":"Obernai","lat":48.4622,"lon":7.4831},{"name":"Oppede","lat":43.8336,"lon":5.1672},{"name":"Oradour-sur-Glane","lat":45.9303,"lon":1.0386},{"name":"Orry-la-Ville","lat":49.1431,"lon":2.5119},{"name":"Orthez","lat":43.4881,"lon":-0.7689},{"name":"Oullins Pierre Bénite","lat":45.7156,"lon":4.8092},{"name":"Palavas-les-Flots","lat":43.5283,"lon":3.9314},{"name":"Pau","lat":43.2951,"lon":-0.3708},{"name":"Pavillons-sous-Bois","lat":48.9089,"lon":2.5028},{"name":"Pays de Belvès","lat":44.7758,"lon":1.0094},{"name":"Pessac","lat":44.8067,"lon":-0.6311},{"name":"Pierrefitte","lat":48.9636,"lon":2.3611},{"name":"Poitiers","lat":46.5802,"lon":0.3404},{"name":"Port Vendres","lat":42.5183,"lon":3.1083},{"name":"Prades","lat":42.6181,"lon":2.4225},{"name":"Pralognan-la-Vanoise","lat":45.3839,"lon":6.7253},{"name":"Puttelange-aux-Lacs","lat":49.0686,"lon":6.9275},{"name":"Quimper","lat":47.9961,"lon":-4.0975},{"name":"Ramatuelle","lat":43.2161,"lon":6.6122},{"name":"Rennes","lat":48.1173,"lon":-1.6778},{"name":"Rennes-le-Château","lat":42.9272,"lon":2.2625},{"name":"Ribaute","lat":43.1356,"lon":2.67},{"name":"Ribeauvillé","lat":48.1958,"lon":7.3239},{"name":"Riom","lat":45.8939,"lon":3.1131},{"name":"Riquewihr","lat":48.1672,"lon":7.2978},{"name":"Romorantin Lanthenay","lat":47.3589,"lon":1.74},{"name":"Roscoff","lat":48.7233,"lon":-3.9847},{"name":"Roubaix","lat":50.6942,"lon":3.1747},{"name":"Royan","lat":45.6286,"lon":-1.0294},{"name":"Royat","lat":45.7619,"lon":3.0556},{"name":"Rémering-lès-puttelange","lat":49.0958,"lon":6.9622},{"name":"Saint Etienne","lat":45.4397,"lon":4.3872},{"name":"Saint Florent","lat":42.6817,"lon":9.3056},{"name":"Saint Léon Sur Vézère","lat":45.0067,"lon":1.0775},{"name":"Saint Tropez","lat":43.2683,"lon":6.6386},{"name":"Saint Véran","lat":44.7008,"lon":6.8675},{"name":"Saint-Avold","lat":49.1064,"lon":6.7064},{"name":"Saint-Brieuc","lat":48.5136,"lon":-2.7656},{"name":"Saint-Chaffrey","lat":44.9275,"lon":6.5867},{"name":"Saint-Claude (39)","lat":46.3878,"lon":5.8636},{"name":"Saint-Dizier","lat":48.6383,"lon":4.9492},{"name":"Saint-Dié-des-Vosges","lat":48.2861,"lon":6.9489},{"name":"Saint-Grégoire","lat":48.1583,"lon":-1.6889},{"name":"Saint-Guilhem-le-Désert","lat":43.7325,"lon":3.5478},{"name":"Saint-Jean-Cap-Ferrat","lat":43.6889,"lon":7.3325},{"name":"Saint-Julien-en-Genevois","lat":46.1431,"lon":6.0825},{"name":"Saint-Laurent-du-Var","lat":43.6683,"lon":7.1781},{"name":"Saint-Maximin-la-Sainte-Baume","lat":43.4528,"lon":5.8636},{"name":"Saint-Ouen-l'Aumône","lat":49.0492,"lon":2.1058},{"name":"Saint-Paul-de-Vence","lat":43.6975,"lon":7.1228},{"name":"Saint-Pée-sur-Nivelle","lat":43.355,"lon":-1.5658},{"name":"Saint-Raphaël","lat":43.4253,"lon":6.7686},{"name":"Saint-Romaine-en-Gal","lat":45.5169,"lon":4.8597},{"name":"Sainte Maxime","lat":43.3083,"lon":6.6394},{"name":"Sainte-Mère-Eglise","lat":49.4083,"lon":-1.3164},{"name":"Saintes","lat":45.7456,"lon":-0.6328},{"name":"Sanary-Sur-Mer","lat":43.1183,"lon":5.8019},{"name":"Sarlat La Canéda","lat":44.8911,"lon":1.2178},{"name":"Sarrebourg","lat":48.7344,"lon":7.0561},{"name":"Sarreguemines","lat":49.1131,"lon":7.07},{"name":"Saverne","lat":48.7406,"lon":7.3622},{"name":"Schiltigheim","lat":48.6086,"lon":7.7508},{"name":"Six Fours les plages","lat":43.0936,"lon":5.835},{"name":"Soissons","lat":49.3814,"lon":3.3239},{"name":"Sommières","lat":43.7831,"lon":4.0894},{"name":"Soorts-Hossegor","lat":43.6644,"lon":-1.4292},{"name":"Strasbourg","lat":48.5734,"lon":7.7521},{"name":"Sètes","lat":43.4047,"lon":3.6953},{"name":"Talence","lat":44.8044,"lon":-0.5928},{"name":"Termes","lat":42.97,"lon":2.5394},{"name":"The Normandy Memorial Trust (à Ver sur Mer)","lat":49.3361,"lon":-0.5306},{"name":"Tours","lat":47.3941,"lon":0.6848},{"name":"Trevoux","lat":45.9389,"lon":4.7717},{"name":"Troyes","lat":48.2973,"lon":4.0744},{"name":"Urrugne","lat":43.3631,"lon":-1.6986},{"name":"Val Cenis","lat":45.2856,"lon":6.9},{"name":"Val d'Oingt","lat":45.9322,"lon":4.5836},{"name":"Valenciennes","lat":50.3577,"lon":3.5219},{"name":"Verdun","lat":49.1597,"lon":5.3839},{"name":"Vesoul","lat":47.6244,"lon":6.1542},{"name":"Vezelay","lat":47.4661,"lon":3.7475},{"name":"Vichy","lat":46.1278,"lon":3.4267},{"name":"Vienne","lat":45.5253,"lon":4.8742},{"name":"Villemomble","lat":48.8836,"lon":2.5089},{"name":"Villeneuve Sur Lot","lat":44.4081,"lon":0.7058},{"name":"Yport","lat":49.7414,"lon":0.3122},{"name":"Yvoire","lat":46.3739,"lon":6.3267}],"only_paybyphone":[{"name":"Ajaccio","lat":41.9192,"lon":8.7386},{"name":"Alfortville","lat":48.8053,"lon":2.4203},{"name":"Annecy","lat":45.8992,"lon":6.1294},{"name":"Annemasse","lat":46.1936,"lon":6.2389},{"name":"Anthy-sur-Léman","lat":46.3675,"lon":6.4364},{"name":"Arcachon","lat":44.6584,"lon":-1.1689},{"name":"Arpajon","lat":48.5894,"lon":2.2483},{"name":"Auch","lat":43.6464,"lon":0.5856},{"name":"Aulnay-sous-Bois","lat":48.9389,"lon":2.4936},{"name":"Auray","lat":47.6664,"lon":-2.9847},{"name":"Auxerre","lat":47.7981,"lon":3.5697},{"name":"Avignon","lat":43.9493,"lon":4.8055},{"name":"Bagnols-sur-Cèze","lat":44.1611,"lon":4.6203},{"name":"Basse-Terre","lat":15.9956,"lon":-61.7256},{"name":"Bastia","lat":42.7028,"lon":9.4503},{"name":"Beausoleil","lat":43.7397,"lon":7.425},{"name":"Beauvais","lat":49.4297,"lon":2.0808},{"name":"Belfort","lat":47.6378,"lon":6.8628},{"name":"Bois-Colombes","lat":48.9156,"lon":2.2706},{"name":"Bondy","lat":48.9028,"lon":2.4778},{"name":"Bouillante","lat":16.1342,"lon":-61.7706},{"name":"Boulogne-sur-Mer","lat":50.7264,"lon":1.6147},{"name":"Bourg-la-Reine","lat":48.7806,"lon":2.3175},{"name":"Brunoy","lat":48.6961,"lon":2.505},{"name":"Béthune","lat":50.5306,"lon":2.6411},{"name":"Cabourg","lat":49.2839,"lon":-0.1244},{"name":"Cachan","lat":48.7919,"lon":2.33},{"name":"Caen","lat":49.1829,"lon":-0.3707},{"name":"Cambrai","lat":50.1764,"lon":3.2364},{"name":"Carcassonne","lat":43.2128,"lon":2.35},{"name":"Chambéry","lat":45.5646,"lon":5.9178},{"name":"Chamrousse","lat":45.1167,"lon":5.8744},{"name":"Chantilly","lat":49.1939,"lon":2.4675},{"name":"Charleville-Mézières","lat":49.7714,"lon":4.7197},{"name":"Chartres","lat":48.4469,"lon":1.4881},{"name":"Chelles","lat":48.8842,"lon":2.5942},{"name":"Chens-sur-Léman","lat":46.3361,"lon":6.2972},{"name":"Cholet","lat":47.0608,"lon":-0.8794},{"name":"Châlons-en-Champagne","lat":48.9569,"lon":4.3631},{"name":"Châteauroux","lat":46.8108,"lon":1.6914},{"name":"Châtillon","lat":48.7986,"lon":2.295},{"name":"Clamart","lat":48.8014,"lon":2.2664},{"name":"Cluses","lat":46.0628,"lon":6.5803},{"name":"Cognac","lat":45.6961,"lon":-0.3289},{"name":"Cogolin","lat":43.2519,"lon":6.5306},{"name":"Collias","lat":43.9533,"lon":4.4842},{"name":"Colombes","lat":48.9239,"lon":2.2547},{"name":"Compiègne","lat":49.4172,"lon":2.8264},{"name":"Conflans-Sainte-Honorine","lat":48.9986,"lon":2.0978},{"name":"Courbevoie","lat":48.8975,"lon":2.2569},{"name":"Cœur d'Yvelines","lat":48.77,"lon":1.85},{"name":"Deshaies","lat":16.3,"lon":-61.795},{"name":"Doussard","lat":45.7747,"lon":6.2225},{"name":"Dunkerque","lat":51.0383,"lon":2.3775},{"name":"Ermont","lat":48.9889,"lon":2.2603},{"name":"Esparron-de-Verdon","lat":43.7339,"lon":5.9408},{"name":"Figeac","lat":44.6072,"lon":2.0356},{"name":"Foix","lat":42.965,"lon":1.6053},{"name":"Font-Romeu","lat":42.505,"lon":2.0383},{"name":"Fontainebleau","lat":48.4047,"lon":2.7019},{"name":"Franconville","lat":49.0014,"lon":2.2272},{"name":"Garches","lat":48.8456,"lon":2.1858},{"name":"Gif-sur-Yvette","lat":48.7,"lon":2.1333},{"name":"Gordes","lat":43.9117,"lon":5.2003},{"name":"Gorges de l'Ardèche (CC)","lat":44.3833,"lon":4.4},{"name":"Houilles","lat":48.9197,"lon":2.1894},{"name":"Ivry-sur-Seine","lat":48.8125,"lon":2.3878},{"name":"Joinville-le-Pont","lat":48.8231,"lon":2.4592},{"name":"Juvisy-sur-Orge","lat":48.6886,"lon":2.3792},{"name":"La Baule","lat":47.2872,"lon":-2.3911},{"name":"La Croix-Valmer","lat":43.2061,"lon":6.5697},{"name":"La Flotte","lat":46.1875,"lon":-1.3253},{"name":"La Garenne-Colombes","lat":48.9047,"lon":2.2467},{"name":"La Plagne","lat":45.5089,"lon":6.6797},{"name":"La Tranche-sur-Mer","lat":46.3431,"lon":-1.4297},{"name":"La Trinité-sur-Mer","lat":47.5856,"lon":-3.0367},{"name":"Le Chesnay-Rocquencourt","lat":48.8228,"lon":2.1233},{"name":"Le Grau-du-Roi","lat":43.5375,"lon":4.1392},{"name":"Le Havre","lat":49.4944,"lon":0.1079},{"name":"Le Kremlin-Bicêtre","lat":48.8108,"lon":2.3578},{"name":"Le Perreux-sur-Marne","lat":48.84,"lon":2.5044},{"name":"Le Pré-Saint-Gervais","lat":48.8814,"lon":2.4036},{"name":"Le Tampon","lat":-21.2778,"lon":55.5142},{"name":"Le Vésinet","lat":48.8911,"lon":2.1361},{"name":"Les Baux-de-Provence","lat":43.7458,"lon":4.795},{"name":"Maisons-Laffitte","lat":48.9472,"lon":2.1456},{"name":"Malakoff","lat":48.8189,"lon":2.3},{"name":"Manosque","lat":43.8294,"lon":5.7872},{"name":"Mantes-la-Jolie","lat":48.9908,"lon":1.7167},{"name":"Marseille","lat":43.2965,"lon":5.3698},{"name":"Melun","lat":48.5444,"lon":2.6589},{"name":"Menton","lat":43.7775,"lon":7.5031},{"name":"Monaco","lat":43.7384,"lon":7.4246},{"name":"Montmorency","lat":48.9892,"lon":2.3242},{"name":"Montrouge","lat":48.8186,"lon":2.3214},{"name":"Morzine","lat":46.1808,"lon":6.7081},{"name":"Nantes","lat":47.2184,"lon":-1.5536},{"name":"Nice","lat":43.7102,"lon":7.262},{"name":"Nogent-sur-Marne","lat":48.8367,"lon":2.4828},{"name":"Noirmoutier-en-l'Île","lat":46.9981,"lon":-2.2553},{"name":"Orsay","lat":48.6989,"lon":2.1881},{"name":"Ota-Porto","lat":42.2611,"lon":8.6989},{"name":"Ouistreham","lat":49.2778,"lon":-0.2589},{"name":"Oyonnax","lat":46.2592,"lon":5.6553},{"name":"Palaiseau","lat":48.7144,"lon":2.2453},{"name":"Pantin","lat":48.8964,"lon":2.4017},{"name":"Pierrefitte-sur-Seine","lat":48.9636,"lon":2.3611},{"name":"Pontoise","lat":49.0506,"lon":2.0967},{"name":"Privas","lat":44.735,"lon":4.5994},{"name":"Périgueux","lat":45.1842,"lon":0.7214},{"name":"Pézenas","lat":43.4611,"lon":3.4239},{"name":"Rambouillet","lat":48.6444,"lon":1.8294},{"name":"Remoulins","lat":43.9389,"lon":4.5631},{"name":"Rezé","lat":47.1894,"lon":-1.5494},{"name":"Rochefort","lat":45.9419,"lon":-0.9628},{"name":"Romans-sur-Isère","lat":45.0481,"lon":5.0492},{"name":"Rosny-sous-Bois","lat":48.8714,"lon":2.4842},{"name":"Rueil-Malmaison","lat":48.8775,"lon":2.1808},{"name":"Saint-André-de-la-Roche","lat":43.7333,"lon":7.2833},{"name":"Saint-Cloud","lat":48.84,"lon":2.2186},{"name":"Saint-Germain-en-Laye","lat":48.8978,"lon":2.0942},{"name":"Saint-Gratien","lat":48.9711,"lon":2.2856},{"name":"Saint-Jean-de-Luz","lat":43.3886,"lon":-1.6594},{"name":"Saint-Louis","lat":47.5908,"lon":7.5631},{"name":"Saint-Mandé","lat":48.8419,"lon":2.4189},{"name":"Saint-Maur-des-Fossés","lat":48.7997,"lon":2.4925},{"name":"Saint-Maurice","lat":48.82,"lon":2.4364},{"name":"Saint-Omer","lat":50.7547,"lon":2.2536},{"name":"Saint-Pierre (La Réunion)","lat":-21.3393,"lon":55.4781},{"name":"Saint-Pierre-des-Corps","lat":47.3878,"lon":0.7253},{"name":"Salon-de-Provence","lat":43.6406,"lon":5.0975},{"name":"Sartrouville","lat":48.9367,"lon":2.1633},{"name":"Senlis","lat":49.2069,"lon":2.5853},{"name":"Sens","lat":48.1981,"lon":3.2836},{"name":"Suresnes","lat":48.8714,"lon":2.2275},{"name":"Sète","lat":43.4047,"lon":3.6953},{"name":"Tassin-la-Demi-Lune","lat":45.7625,"lon":4.7572},{"name":"Toulon","lat":43.1242,"lon":5.928},{"name":"Trouville-sur-Mer","lat":49.3636,"lon":0.0789},{"name":"Tulle","lat":45.2658,"lon":1.77},{"name":"Valence","lat":44.9333,"lon":4.8917},{"name":"Vallon-Pont-d'Arc","lat":44.4039,"lon":4.3933},{"name":"Valras-Plage","lat":43.2447,"lon":3.2972},{"name":"Vannes","lat":47.6582,"lon":-2.7608},{"name":"Vaucresson","lat":48.84,"lon":2.1606},{"name":"Ver-sur-Mer (Normandy Memorial)","lat":49.3361,"lon":-0.5306},{"name":"Versailles","lat":48.8049,"lon":2.1204},{"name":"Veyrier-du-Lac","lat":45.8758,"lon":6.1819},{"name":"Villefranche-sur-Mer","lat":43.7039,"lon":7.3094},{"name":"Villefranche-sur-Saône","lat":45.9892,"lon":4.7197},{"name":"Villeurbanne","lat":45.7667,"lon":4.88},{"name":"Villiers-sur-Marne","lat":48.8233,"lon":2.5475},{"name":"Viroflay","lat":48.8003,"lon":2.1722},{"name":"Voiron","lat":45.3658,"lon":5.5917},{"name":"Épernay","lat":49.0431,"lon":3.9594},{"name":"Épinal","lat":48.1736,"lon":6.4497},{"name":"Étampes","lat":48.4339,"lon":2.1611},{"name":"Évry-Courcouronnes","lat":48.6294,"lon":2.4408}],"both":[{"name":"Aix-les-Bains","lat":45.6878,"lon":5.9156},{"name":"Amiens","lat":49.8941,"lon":2.2958},{"name":"Angoulême","lat":45.6484,"lon":0.1562},{"name":"Antony","lat":48.753,"lon":2.2978},{"name":"Ars En Ré","lat":46.2058,"lon":-1.5083},{"name":"Asnières-sur-Seine","lat":48.9114,"lon":2.2853},{"name":"Aubervilliers","lat":48.9143,"lon":2.3833},{"name":"Autun","lat":46.9514,"lon":4.2997},{"name":"Bagneux","lat":48.7964,"lon":2.3097},{"name":"Bagnolet","lat":48.8683,"lon":2.4172},{"name":"Banyuls-sur-Mer","lat":42.4828,"lon":3.1281},{"name":"Bar-le-Duc","lat":48.7714,"lon":5.1614},{"name":"Bayonne","lat":43.4929,"lon":-1.4748},{"name":"Besançon","lat":47.2378,"lon":6.0241},{"name":"Bidart","lat":43.4406,"lon":-1.5908},{"name":"Bormes les Mimosas","lat":43.1525,"lon":6.3417},{"name":"Boulogne-Billancourt","lat":48.835,"lon":2.24},{"name":"Brest","lat":48.3905,"lon":-4.4861},{"name":"Brive-la-Gaillarde","lat":45.1583,"lon":1.5325},{"name":"Béziers","lat":43.3445,"lon":3.215},{"name":"Cahors","lat":44.4475,"lon":1.4408},{"name":"Calvi","lat":42.5667,"lon":8.7572},{"name":"Carnac","lat":47.5847,"lon":-3.0789},{"name":"Cavalaire-sur-Mer","lat":43.1719,"lon":6.5275},{"name":"Cayeux-sur-Mer","lat":50.1814,"lon":1.4942},{"name":"Charenton-le-Pont","lat":48.8217,"lon":2.4144},{"name":"Chaville","lat":48.8089,"lon":2.1903},{"name":"Châtelaillon-Plage","lat":46.0731,"lon":-1.0822},{"name":"Clichy-la-Garenne","lat":48.9047,"lon":2.3056},{"name":"Colmar","lat":48.0794,"lon":7.3585},{"name":"Corte","lat":42.3061,"lon":9.15},{"name":"Dijon","lat":47.322,"lon":5.0415},{"name":"Dinard","lat":48.6311,"lon":-2.0608},{"name":"Draguignan","lat":43.5378,"lon":6.4642},{"name":"Etretat","lat":49.7072,"lon":0.2056},{"name":"Evian-les-Bains","lat":46.4006,"lon":6.5897},{"name":"Eze","lat":43.7286,"lon":7.3614},{"name":"Fort-Mahon-Plage","lat":50.3517,"lon":1.5658},{"name":"Guérande","lat":47.3286,"lon":-2.4286},{"name":"Hendaye","lat":43.3589,"lon":-1.7747},{"name":"Ile Saint Denis","lat":48.93,"lon":2.3392},{"name":"Issy-les-Moulineaux","lat":48.8244,"lon":2.2697},{"name":"Kaysersberg-Vignobles","lat":48.1372,"lon":7.2625},{"name":"La Courneuve","lat":48.9286,"lon":2.3936},{"name":"Le Crotoy","lat":50.2178,"lon":1.6294},{"name":"Le Mans","lat":48.0061,"lon":0.1996},{"name":"Lens","lat":50.4317,"lon":2.8297},{"name":"Les Lilas","lat":48.8819,"lon":2.4178},{"name":"Levallois-Perret","lat":48.8939,"lon":2.2867},{"name":"Lille","lat":50.6292,"lon":3.0573},{"name":"Limoges","lat":45.8336,"lon":1.2611},{"name":"Lisieux","lat":49.145,"lon":0.2289},{"name":"Lyon","lat":45.764,"lon":4.8357},{"name":"Massy","lat":48.7308,"lon":2.2725},{"name":"Meaux","lat":48.9603,"lon":2.8783},{"name":"Metz","lat":49.1193,"lon":6.1757},{"name":"Meudon","lat":48.8136,"lon":2.235},{"name":"Mont Dore","lat":45.5739,"lon":2.8094},{"name":"Montreuil","lat":48.8636,"lon":2.4419},{"name":"Mulhouse","lat":47.7508,"lon":7.3358},{"name":"Méribel","lat":45.3961,"lon":6.565},{"name":"Nancy","lat":48.6921,"lon":6.1844},{"name":"Neuilly-sur-Seine","lat":48.8847,"lon":2.27},{"name":"Noisy-le-Grand","lat":48.8478,"lon":2.5511},{"name":"Nîmes","lat":43.8367,"lon":4.3601},{"name":"Orléans","lat":47.9027,"lon":1.909},{"name":"Paris","lat":48.8566,"lon":2.3522},{"name":"Perpignan","lat":42.6886,"lon":2.8946},{"name":"Portes-en-Ré","lat":46.2419,"lon":-1.4983},{"name":"Porto-Vecchio","lat":41.5912,"lon":9.2795},{"name":"Puteaux","lat":48.8842,"lon":2.2392},{"name":"Quend","lat":50.3083,"lon":1.6311},{"name":"Reims","lat":49.2583,"lon":4.0317},{"name":"Rocamadour","lat":44.7989,"lon":1.6181},{"name":"Roquebrune Cap Martin","lat":43.7569,"lon":7.4878},{"name":"Rouen","lat":49.4432,"lon":1.0993},{"name":"Saint Martin de Ré","lat":46.2008,"lon":-1.3667},{"name":"Saint Ouen","lat":48.91,"lon":2.3325},{"name":"Saint Quentin","lat":49.8489,"lon":3.2872},{"name":"Saint-Cyr-sur-Mer","lat":43.1814,"lon":5.7058},{"name":"Saint-Denis","lat":48.9362,"lon":2.3574},{"name":"Saint-Emilion","lat":44.8939,"lon":-0.1556},{"name":"Saint-Malo","lat":48.6494,"lon":-2.0258},{"name":"Saint-Valery-Sur-Somme","lat":50.1853,"lon":1.6311},{"name":"Sainte Marie de Ré","lat":46.1547,"lon":-1.3192},{"name":"Saumur","lat":47.2603,"lon":-0.0775},{"name":"Sceaux","lat":48.7794,"lon":2.2914},{"name":"Sèvres","lat":48.8225,"lon":2.2106},{"name":"Talloires-Montmin","lat":45.8389,"lon":6.2156},{"name":"Tarbes","lat":43.2333,"lon":0.0781},{"name":"Thionville","lat":49.3578,"lon":6.1683},{"name":"Thonon-les-Bains","lat":46.3711,"lon":6.4794},{"name":"Théoule-sur-Mer","lat":43.5067,"lon":6.9389},{"name":"Toul","lat":48.6764,"lon":5.8919},{"name":"Toulouse","lat":43.6047,"lon":1.4442},{"name":"Touquet-Paris-Plage","lat":50.5239,"lon":1.5811},{"name":"Vanves","lat":48.8203,"lon":2.29},{"name":"Ville-d'Avray","lat":48.8244,"lon":2.1928},{"name":"Villejuif","lat":48.7894,"lon":2.3597},{"name":"Villeneuve-la-Garenne","lat":48.9389,"lon":2.3286},{"name":"Vincennes","lat":48.8475,"lon":2.4378}],"stats":{"total_easypark":332,"total_paybyphone":259,"only_easypark":231,"only_paybyphone":158,"both":101,"overlap_pct_ep":30.4,"overlap_pct_pp":39.0}};
+
+document.getElementById('val-ep').textContent = data.stats.only_easypark;
+document.getElementById('val-pp').textContent = data.stats.only_paybyphone;
+document.getElementById('val-both').textContent = data.stats.both;
+
+const map = L.map('map', { center: [46.7, 2.5], zoom: 6, minZoom: 3, maxZoom: 18 });
+L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+  attribution: '© OpenStreetMap, © CartoDB',
+  subdomains: 'abcd',
+  maxZoom: 19
+}).addTo(map);
+
+function makeIcon(cls) {
+  return L.divIcon({ className: cls, iconSize: [13, 13], iconAnchor: [6, 6], popupAnchor: [0, -6] });
+}
+const iconEp = makeIcon('pin-ep');
+const iconPp = makeIcon('pin-pp');
+const iconBoth = makeIcon('pin-both');
+
+function makeCluster(cssClass) {
+  return L.markerClusterGroup({
+    showCoverageOnHover: false,
+    maxClusterRadius: 45,
+    disableClusteringAtZoom: 11,
+    iconCreateFunction: function(cluster) {
+      const count = cluster.getChildCount();
+      let size = count < 10 ? 32 : count < 100 ? 40 : 48;
+      return L.divIcon({
+        html: '<div><span>' + count + '</span></div>',
+        className: 'marker-cluster ' + cssClass,
+        iconSize: [size, size]
+      });
+    }
+  });
+}
+
+const clusterEp = makeCluster('cluster-ep');
+const clusterPp = makeCluster('cluster-pp');
+const clusterBoth = makeCluster('cluster-both');
+
+const allMarkers = {};
+
+data.only_easypark.forEach(c => {
+  const m = L.marker([c.lat, c.lon], { icon: iconEp, title: c.name })
+    .bindPopup('<strong>' + c.name + '</strong><br><span class="popup-tag ep">EasyPark exclusif</span>');
+  clusterEp.addLayer(m);
+  allMarkers[c.name.toLowerCase()] = { marker: m, lat: c.lat, lon: c.lon, name: c.name, layer: 'ep', cluster: clusterEp };
+});
+data.only_paybyphone.forEach(c => {
+  const m = L.marker([c.lat, c.lon], { icon: iconPp, title: c.name })
+    .bindPopup('<strong>' + c.name + '</strong><br><span class="popup-tag pp">PayByPhone exclusif</span>');
+  clusterPp.addLayer(m);
+  allMarkers[c.name.toLowerCase()] = { marker: m, lat: c.lat, lon: c.lon, name: c.name, layer: 'pp', cluster: clusterPp };
+});
+data.both.forEach(c => {
+  const m = L.marker([c.lat, c.lon], { icon: iconBoth, title: c.name })
+    .bindPopup('<strong>' + c.name + '</strong><br><span class="popup-tag both">Couverte par les deux</span>');
+  clusterBoth.addLayer(m);
+  allMarkers[c.name.toLowerCase()] = { marker: m, lat: c.lat, lon: c.lon, name: c.name, layer: 'both', cluster: clusterBoth };
+});
+
+const layers = {
+  ep: { group: clusterEp, active: true },
+  pp: { group: clusterPp, active: true },
+  both: { group: clusterBoth, active: true }
+};
+
+map.addLayer(clusterEp);
+map.addLayer(clusterPp);
+map.addLayer(clusterBoth);
+
+document.querySelectorAll('.stat-card').forEach(card => {
+  card.addEventListener('click', () => {
+    const layer = card.dataset.layer;
+    layers[layer].active = !layers[layer].active;
+    if (layers[layer].active) {
+      map.addLayer(layers[layer].group);
+      card.classList.remove('inactive');
+      card.classList.add('active');
+    } else {
+      map.removeLayer(layers[layer].group);
+      card.classList.add('inactive');
+      card.classList.remove('active');
+    }
+  });
+});
+
+// Search
+const searchInput = document.getElementById('search');
+const resultsBox = document.getElementById('results');
+
+searchInput.addEventListener('input', e => {
+  const q = e.target.value.toLowerCase().trim();
+  if (q.length < 2) {
+    resultsBox.classList.remove('active');
+    resultsBox.innerHTML = '';
+    return;
+  }
+  const matches = Object.values(allMarkers)
+    .filter(c => c.name.toLowerCase().includes(q))
+    .slice(0, 10);
+  if (matches.length === 0) {
+    resultsBox.classList.remove('active');
+    return;
+  }
+  const labelMap = { ep: '🟢 EasyPark', pp: '🔴 PayByPhone', both: '🟠 Les deux' };
+  resultsBox.innerHTML = matches.map(c =>
+    `<div class="search-result-item" data-name="${c.name.replace(/"/g, '&quot;')}">
+      <span>${c.name}</span>
+      <span style="font-size:11px;color:#6f6f6a;margin-left:auto">${labelMap[c.layer]}</span>
+    </div>`
+  ).join('');
+  resultsBox.classList.add('active');
+});
+
+resultsBox.addEventListener('click', e => {
+  const item = e.target.closest('.search-result-item');
+  if (item) {
+    const name = item.dataset.name;
+    const c = allMarkers[name.toLowerCase()];
+    if (c) {
+      if (!layers[c.layer].active) {
+        map.addLayer(c.cluster);
+        layers[c.layer].active = true;
+        document.querySelector(`[data-layer="${c.layer}"]`).classList.remove('inactive');
+        document.querySelector(`[data-layer="${c.layer}"]`).classList.add('active');
+      }
+      map.setView([c.lat, c.lon], 13);
+      c.marker.openPopup();
+      searchInput.value = c.name;
+      resultsBox.classList.remove('active');
+    }
+  }
+});
+
+document.addEventListener('click', e => {
+  if (!e.target.closest('.search-box')) resultsBox.classList.remove('active');
+});
+</script>
+</body>
+</html>
